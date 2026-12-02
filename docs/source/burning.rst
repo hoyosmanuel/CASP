@@ -1,0 +1,283 @@
+Simulation to Reach a Horizontal Asymptote in Ne (Burn-in)
+===============================================================================
+
+
+.. code-block:: slim
+
+  // DEFINE CONDITIONS OF THE GENOME
+  
+  initialize() {
+  	defineConstant("L", asInteger(5e7));
+  	defineConstant("MU", 1e-7);
+  
+  	// MU is the mutation rate per neutral class.
+  	initializeMutationRate(2 * MU);
+  	initializeRecombinationRate(1e-8);
+  	initializeTreeSeq();
+  
+  	// DEFINE CONDITIONS OF THE SIMULATION
+  
+  	defineConstant("K", 1000);
+  
+  	// DEFINE MUTATIONS
+  
+  	initializeMutationType("m1", 0.5, "f", 0.0);
+  	m1.convertToSubstitution = F;
+  
+  	initializeMutationType("m6", 0.5, "f", 0.0);
+  	m6.convertToSubstitution = F;
+  
+  	// GENOMIC ELEMENT
+  
+  	initializeGenomicElementType("g1", c(m1, m6), c(0.5, 0.5));
+  	initializeGenomicElement(g1, 0, L - 1);
+  
+  	defineConstant("frequencybins", c(0.01, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.70, 0.90, 1.00));
+  	defineConstant("countmutations_CONTROL", c(200, 100, 50, 30, 20, 10, 10, 10, 20, 50));
+  	defineConstant("countneutral", c(340, 70, 30, 20, 20, 10, 10, 0, 10, 0));
+  }
+  
+  // HETEROZYGOSITY CALCULATION
+  
+  function (float) calcHeterozygosityFromMutations(o subpop, object mutations)
+  {
+  	if (size(mutations) == 0)
+  		return 0.0;
+  
+  	freqs = sim.mutationFrequencies(subpop, mutations);
+  	H = sum(2.0 * freqs * (1.0 - freqs)) / L;
+  
+  	return H;
+  }
+  
+  // HETEROZYGOSITY FOR m1 ONLY
+  
+  function (float) calcHeterozygosity_m1(o subpop)
+  {
+  	mutations = sim.mutationsOfType(m1);
+  
+  	return calcHeterozygosityFromMutations(subpop, mutations);
+  }
+  
+  // HETEROZYGOSITY FOR m6 ONLY
+  
+  function (float) calcHeterozygosity_m6(o subpop)
+  {
+  	mutations = sim.mutationsOfType(m6);
+  
+  	return calcHeterozygosityFromMutations(subpop, mutations);
+  }
+  
+  // HETEROZYGOSITY FOR m1 AND m6
+  
+  function (float) calcHeterozygosityNeutral(o subpop)
+  {
+  	mutations = c(
+  		sim.mutationsOfType(m1),
+  		sim.mutationsOfType(m6)
+  		);
+  
+  	return calcHeterozygosityFromMutations(subpop, mutations);
+  }
+  
+  // REPORTER
+  
+  function (void) reportGenotypes(o subpop, string geno_file)
+  {
+  	mutations = c(
+  		sim.mutationsOfType(m1),
+  		sim.mutationsOfType(m6)
+  		);
+  
+  	header = "Generation\tPopulation\tMutation_class\tposition\ttag\toriginTick\tinitialFreq\tfrequency\tn_0copies\tn_heterozygous\tn_homozygous";
+  	writeFile(geno_file, header + "\n", append=F);
+  
+  	for (mut in mutations)
+  	{
+  		n0 = 0;
+  		nHet = 0;
+  		nHom = 0;
+  
+  		for (ind in subpop.individuals)
+  		{
+  			h1_has = ind.genomes[0].containsMutations(mut);
+  			h2_has = ind.genomes[1].containsMutations(mut);
+  
+  			nCopies = asInteger(h1_has) + asInteger(h2_has);
+  
+  			if (nCopies == 0)
+  				n0 = n0 + 1;
+  			else if (nCopies == 1)
+  				nHet = nHet + 1;
+  			else
+  				nHom = nHom + 1;
+  		}
+  
+  		if (mut.mutationType == m1)
+  			mut_class = "NEUTRAL";
+  		else
+  			mut_class = "CONTROL";
+  
+  		mut_tag = -1;
+  
+  		origin = mut.getValue("originTick");
+  		if (isNULL(origin))
+  			origin = -1;
+  
+  		initialFreq = mut.getValue("initialFreq");
+  		if (isNULL(initialFreq))
+  			initialFreq = -1;
+  
+  		freq = sim.mutationFrequencies(subpop, mut);
+  
+  		line = paste(
+  			sim.cycle,
+  			subpop.name,
+  			mut_class,
+  			mut.position,
+  			mut_tag,
+  			origin,
+  			initialFreq,
+  			freq,
+  			n0,
+  			nHet,
+  			nHom,
+  			sep="\t"
+  			);
+  
+  		writeFile(geno_file, line + "\n", append=T);
+  	}
+  }
+  
+  ///////////////////////////////////////////////////////////////////////////////////////////////////////
+  // SIMULATION BLOCK 1 /////////////////////////////////////////////////////////////////////////////////
+  
+  1 early() {
+  	sim.addSubpop("p1", K);
+  	sim.tag = 0;
+  
+  	outfile = "/lustre/scratch/mhoyosro/project1/PAPER/burning_output/SPF_t0_p1_rep" + rep + ".txt";
+  
+  	genomes = p1.genomes;
+  	genomeCount = size(genomes);
+  
+  	// ADD CONTROL MUTATION //
+  
+  	totalmutations_CONTROL = asInteger(sum(countmutations_CONTROL));
+  	positions_CONTROL = sample(0:(L - 1), totalmutations_CONTROL);
+  	locusIndex_CONTROL = 0;
+  
+  	for (binIndex in 0:(size(frequencybins) - 1)) {
+  		freq = frequencybins[binIndex];
+  		n_CONTROL = countmutations_CONTROL[binIndex];
+  
+  		freq_in_genomes = asInteger(round(freq * genomeCount));
+  
+  		if (freq_in_genomes < 1)
+  			freq_in_genomes = 1;
+  
+  		if (freq_in_genomes > genomeCount)
+  			freq_in_genomes = genomeCount;
+  
+  		if (n_CONTROL > 0) {
+  			for (i in 0:(n_CONTROL - 1)) {
+  				pos_CONTROL = positions_CONTROL[locusIndex_CONTROL];
+  				carrier_genomes = sample(genomes, freq_in_genomes);
+  
+  				mut_CONTROL = carrier_genomes.addNewDrawnMutation(m6, pos_CONTROL);
+  				mut_CONTROL.tag = sim.tag;
+  				mut_CONTROL.setValue("originTick", sim.cycle);
+  				mut_CONTROL.setValue("initialFreq", freq);
+  
+  				sim.tag = sim.tag + 1;
+  				locusIndex_CONTROL = locusIndex_CONTROL + 1;
+  			}
+  		}
+  	}
+  
+  	// ADD NEUTRAL //
+  
+  	totalmutations_NEUTRAL = asInteger(sum(countneutral));
+  	positions_NEUTRAL = sample(0:(L - 1), totalmutations_NEUTRAL);
+  	locusIndex_NEUTRAL = 0;
+  
+  	for (binIndex in 0:(size(frequencybins) - 1)) {
+  		freq = frequencybins[binIndex];
+  		n_NEUTRAL = countneutral[binIndex];
+  
+  		freq_in_genomes = asInteger(round(freq * genomeCount));
+  
+  		if (freq_in_genomes < 1)
+  			freq_in_genomes = 1;
+  
+  		if (freq_in_genomes > genomeCount)
+  			freq_in_genomes = genomeCount;
+  
+  		if (n_NEUTRAL > 0) {
+  			for (i in 0:(n_NEUTRAL - 1)) {
+  				pos_NEUTRAL = positions_NEUTRAL[locusIndex_NEUTRAL];
+  				carrier_genomes = sample(genomes, freq_in_genomes);
+  
+  				mut_NEUTRAL = carrier_genomes.addNewDrawnMutation(m1, pos_NEUTRAL);
+  				mut_NEUTRAL.tag = sim.tag;
+  				mut_NEUTRAL.setValue("originTick", sim.cycle);
+  				mut_NEUTRAL.setValue("initialFreq", freq);
+  
+  				sim.tag = sim.tag + 1;
+  				locusIndex_NEUTRAL = locusIndex_NEUTRAL + 1;
+  			}
+  		}
+  	}
+  
+  	// REPORT //
+  
+  	reportGenotypes(p1, outfile);
+  }
+  
+  ///////////////////////////////////////////////////////////////////////////////////////////////////////
+  
+  // SIMULATION BLOCK 2 /////////////////////////////////////////////////////////////////////////////////
+  
+  1:6000 late()
+  {
+  	H_m1_p1 = calcHeterozygosity_m1(p1);
+  	H_m6_p1 = calcHeterozygosity_m6(p1);
+  	H_neutral_p1 = calcHeterozygosityNeutral(p1);
+  
+  	Ne_NEUTRAL_p1 = H_m1_p1 / (4 * MU);
+  	Ne_CONTROL_p1 = H_m6_p1 / (4 * MU);
+  	Ne_BOTH_p1 = H_neutral_p1 / (8 * MU);
+  
+  	print("Generation: " + sim.cycle +
+  		", ANCESTOR PHASE" +
+  		", Census_p1: " + p1.individualCount +
+  		", Ne_NEUTRAL_p1: " + Ne_NEUTRAL_p1 +
+  		", Ne_CONTROL_p1: " + Ne_CONTROL_p1 +
+  		", Ne_BOTH_p1: " + Ne_BOTH_p1);
+  
+  	file = "/lustre/scratch/mhoyosro/project1/PAPER/burning_output/tesis1_rep" + rep + ".txt";
+  
+  	if (sim.cycle == 1) {
+  		headers = "Generation\tCensus_p1\tH_m1_p1\tH_m6_p1\tH_neutral_p1\tNe_NEUTRAL_p1\tNe_CONTROL_p1\tNe_BOTH_p1";
+  		writeFile(file, headers + "\n", append=F);
+  	}
+  
+  	string = paste(
+  		sim.cycle,
+  		p1.individualCount,
+  		H_m1_p1,
+  		H_m6_p1,
+  		H_neutral_p1,
+  		Ne_NEUTRAL_p1,
+  		Ne_CONTROL_p1,
+  		Ne_BOTH_p1,
+  		sep="\t"
+  		);
+  
+  	writeFile(file, string, append=T);
+  
+  	if (sim.cycle == 6000) {
+  		sim.treeSeqOutput("/lustre/scratch/mhoyosro/project1/PAPER/burning_output/p1_t6000_rep" + rep + ".trees");
+  		sim.simulationFinished();
+  	}
+  }
