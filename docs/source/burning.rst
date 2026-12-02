@@ -240,7 +240,7 @@ Simulation to Reach a Horizontal Asymptote in Ne (Burn-in)
   
   // SIMULATION BLOCK 2 /////////////////////////////////////////////////////////////////////////////////
   
-  1:6000 late()
+  1:20000 late()
   {
   	H_m1_p1 = calcHeterozygosity_m1(p1);
   	H_m6_p1 = calcHeterozygosity_m6(p1);
@@ -257,7 +257,7 @@ Simulation to Reach a Horizontal Asymptote in Ne (Burn-in)
   		", Ne_CONTROL_p1: " + Ne_CONTROL_p1 +
   		", Ne_BOTH_p1: " + Ne_BOTH_p1);
   
-  	file = "/lustre/scratch/mhoyosro/project1/PAPER/burning_output/tesis1_rep" + rep + ".txt";
+  	file = "/lustre/scratch/mhoyosro/project1/PAPER/burning_output/burn_rep" + rep + ".txt";
   
   	if (sim.cycle == 1) {
   		headers = "Generation\tCensus_p1\tH_m1_p1\tH_m6_p1\tH_neutral_p1\tNe_NEUTRAL_p1\tNe_CONTROL_p1\tNe_BOTH_p1";
@@ -278,8 +278,8 @@ Simulation to Reach a Horizontal Asymptote in Ne (Burn-in)
   
   	writeFile(file, string, append=T);
   
-  	if (sim.cycle == 6000) {
-  		sim.treeSeqOutput("/lustre/scratch/mhoyosro/project1/PAPER/burning_output/p1_t6000_rep" + rep + ".trees");
+  	if (sim.cycle == 20000) {
+  		sim.treeSeqOutput("/lustre/scratch/mhoyosro/project1/PAPER/burning_output/p1_t20000_rep" + rep + ".trees");
   		sim.simulationFinished();
   	}
   }
