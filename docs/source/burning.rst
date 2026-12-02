@@ -1,4 +1,4 @@
-Simulation to Reach a Horizontal Asymptote in Ne (Burn-in)
+Simulation to Reach a Horizontal Asymptote in Ne (Burn-in) up to 20000 GEN
 ===============================================================================
 
 1) create the simulation file
@@ -323,3 +323,72 @@ Run the simulation 100 times (100 independent replicates).
   cd "${BASE}"
   SEED=$((410000 + REP))
   slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burning.slim"
+
+
+
+
+
+3) Plot the stuff
+------------------------
+
+.. code-block:: python
+
+  python - <<'PY'
+  from pathlib import Path
+  
+  import numpy as np
+  import matplotlib
+  matplotlib.use("Agg")
+  import matplotlib.pyplot as plt
+  
+  generations = np.arange(1, 6001)
+  trajectories = []
+  incomplete = []
+  
+  for rep in range(1, 101):
+      path = Path(f"burn_rep{rep}.txt")
+      if not path.is_file():
+          incomplete.append(rep)
+          continue
+  
+      data = np.atleast_1d(np.genfromtxt(path, delimiter="\t", names=True))
+      ne = data["Ne_BOTH_p1"]
+  
+      if not np.array_equal(data["Generation"], generations) or not np.isfinite(ne).all():
+          incomplete.append(rep)
+          continue
+  
+      trajectories.append(ne)
+  
+  if not trajectories:
+      raise SystemExit("No se encontraron réplicas completas.")
+  
+  ne = np.stack(trajectories)
+  mean_ne = ne.mean(axis=0)
+  
+  fig, axes = plt.subplots(2, 1, figsize=(9, 7), constrained_layout=True)
+  
+  for ax, window, title in [
+      (axes[0], slice(None), "Full burn-in"),
+      (axes[1], slice(-1000, None), "Final 1,000 generations"),
+  ]:
+      x = generations[window]
+      ax.plot(x, ne[0, window], color="0.5", alpha=0.20, linewidth=0.6,
+              label="Individual replicates")
+      ax.plot(x, ne[1:, window].T, color="0.5", alpha=0.20, linewidth=0.6)
+      ax.plot(x, mean_ne[window], color="black", linewidth=2,
+              label=r"Mean $N_e$ from m1 + m6")
+      ax.axhline(1000, color="0.45", linestyle="--", label="Census size")
+      ax.set(title=title, xlabel="Generations", ylabel="Population size",
+             xlim=(x[0], x[-1]))
+  
+  axes[0].legend(frameon=False, loc="lower right")
+  fig.suptitle(f"Neutral burn-in ({len(ne)} complete replicates)")
+  fig.savefig("burnin_all_replicates_Ne.png", dpi=300)
+  
+  print(f"Réplicas graficadas: {len(ne)}/100")
+  print(f"Media de Ne en la generación 6000: {mean_ne[-1]:.2f}")
+  if incomplete:
+      print("Réplicas ausentes o incompletas:", ", ".join(map(str, incomplete)))
+  PY
+
