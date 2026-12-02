@@ -341,7 +341,7 @@ Run the simulation 100 times (100 independent replicates).
   matplotlib.use("Agg")
   import matplotlib.pyplot as plt
   
-  generations = np.arange(1, 6001)
+  generations = np.arange(1, 20001)
   trajectories = []
   incomplete = []
   
@@ -361,7 +361,7 @@ Run the simulation 100 times (100 independent replicates).
       trajectories.append(ne)
   
   if not trajectories:
-      raise SystemExit("No se encontraron réplicas completas.")
+      raise SystemExit("No complete replicates found.")
   
   ne = np.stack(trajectories)
   mean_ne = ne.mean(axis=0)
