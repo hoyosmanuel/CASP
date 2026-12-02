@@ -295,7 +295,7 @@ Run the simulation 100 times (100 independent replicates).
 .. code-block:: bash
 
   cd /lustre/scratch/mhoyosro/project1/PAPER
-  nano running_2026.sh
+  nano burning_2026.sh
 
 .. code-block:: bash
 
