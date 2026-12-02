@@ -1,6 +1,8 @@
 Simulation to Reach a Horizontal Asymptote in Ne (Burn-in)
 ===============================================================================
 
+1) create the simulation file
+------------------------------
 
 .. code-block:: slim
 
@@ -281,3 +283,43 @@ Simulation to Reach a Horizontal Asymptote in Ne (Burn-in)
   		sim.simulationFinished();
   	}
   }
+
+
+
+
+2) Run the simulation
+------------------------
+
+Run the simulation 100 times (100 independent replicates).
+
+.. code-block:: bash
+
+  cd /lustre/scratch/mhoyosro/project1/PAPER
+  nano running_2026.sh
+
+.. code-block:: bash
+
+  #!/bin/bash
+  #SBATCH --job-name=BURN
+  #SBATCH --output=burning_output/logs/BURN_%A_%a.out
+  #SBATCH --error=burning_output/logs/BURN_%A_%a.err
+  #SBATCH --partition=nocona
+  #SBATCH --nodes=1
+  #SBATCH --ntasks=1
+  #SBATCH --cpus-per-task=1
+  #SBATCH --array=1-100
+  #SBATCH --time=24:00:00
+  #SBATCH --mem=16G
+  
+  export PATH=/lustre/work/mhoyosro/software/SLiM-master/build:${PATH}
+  
+  set -euo pipefail
+  
+  BASE=/lustre/scratch/mhoyosro/project1/PAPER
+  OUT=${BASE}/burning_output
+  REP=${SLURM_ARRAY_TASK_ID}
+  
+  mkdir -p "${OUT}/logs"
+  cd "${BASE}"
+  SEED=$((410000 + REP))
+  slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burning.slim"
