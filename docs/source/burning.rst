@@ -365,7 +365,33 @@ Run the simulation 100 times (100 independent replicates).
   
   ne = np.stack(trajectories)
   mean_ne = ne.mean(axis=0)
+
+
+  plateau_ne = mean_ne[-1000:].mean()
+  tolerance = 0.01 * plateau_ne
   
+  within_band = np.abs(mean_ne - plateau_ne) <= tolerance
+  stays_within_band = np.logical_and.accumulate(within_band[::-1])[::-1]
+  
+  # Require at least 1,000 generations inside the band.
+  candidates = np.flatnonzero(stays_within_band[:len(mean_ne) - 999])
+  
+  if candidates.size:
+      plateau_generation = generations[candidates[0]]
+      axes[0].axvline(
+          plateau_generation,
+          color="#D55E00",
+          linestyle=":",
+          linewidth=1.8,
+          label=f"Plateau onset (gen. {plateau_generation:,})",
+      )
+      print(f"Inicio de la meseta: generación {plateau_generation:,}")
+  else:
+      print("No se detectó una meseta sostenida de al menos 1.000 generaciones.")
+  
+  print(f"Ne de referencia (últimas 1.000 generaciones): {plateau_ne:.2f}")
+
+
   fig, axes = plt.subplots(2, 1, figsize=(9, 7), constrained_layout=True)
   
   for ax, window, title in [
