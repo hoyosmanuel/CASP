@@ -338,6 +338,7 @@ Run the simulation 100 times (100 independent replicates).
   
   import numpy as np
   import matplotlib
+  
   matplotlib.use("Agg")
   import matplotlib.pyplot as plt
   
@@ -352,68 +353,75 @@ Run the simulation 100 times (100 independent replicates).
           continue
   
       data = np.atleast_1d(np.genfromtxt(path, delimiter="\t", names=True))
-      ne = data["Ne_BOTH_p1"]
+      ne_rep = data["Ne_BOTH_p1"]
   
-      if not np.array_equal(data["Generation"], generations) or not np.isfinite(ne).all():
+      if (
+          not np.array_equal(data["Generation"], generations)
+          or not np.isfinite(ne_rep).all()
+      ):
           incomplete.append(rep)
           continue
   
-      trajectories.append(ne)
+      trajectories.append(ne_rep)
   
   if not trajectories:
       raise SystemExit("No complete replicates found.")
   
   ne = np.stack(trajectories)
   mean_ne = ne.mean(axis=0)
-
-
+  
+  fig, ax = plt.subplots(figsize=(9, 4.5), constrained_layout=True)
+  
+  ax.plot(
+      generations, ne[0],
+      color="0.5", alpha=0.20, linewidth=0.6,
+      label="Individual replicates",
+  )
+  ax.plot(
+      generations, ne[1:].T,
+      color="0.5", alpha=0.20, linewidth=0.6,
+  )
+  ax.plot(
+      generations, mean_ne,
+      color="black", linewidth=2,
+      label=r"Mean $N_e$ from m1 + m6",
+  )
+  ax.axhline(1000, color="0.45", linestyle="--", label="Census size")
+  
   plateau_ne = mean_ne[-1000:].mean()
   tolerance = 0.01 * plateau_ne
   
   within_band = np.abs(mean_ne - plateau_ne) <= tolerance
   stays_within_band = np.logical_and.accumulate(within_band[::-1])[::-1]
-  
-  # Require at least 1,000 generations inside the band.
   candidates = np.flatnonzero(stays_within_band[:len(mean_ne) - 999])
   
   if candidates.size:
       plateau_generation = generations[candidates[0]]
-      axes[0].axvline(
+      ax.axvline(
           plateau_generation,
           color="#D55E00",
           linestyle=":",
           linewidth=1.8,
           label=f"Plateau onset (gen. {plateau_generation:,})",
       )
-      print(f"Inicio de la meseta: generación {plateau_generation:,}")
+      print(f"horizontal asymptote start: generación {plateau_generation:,}")
   else:
-      print("No se detectó una meseta sostenida de al menos 1.000 generaciones.")
+      print("No horizontal asymptote..")
   
-  print(f"Ne de referencia (últimas 1.000 generaciones): {plateau_ne:.2f}")
-
-
-  fig, axes = plt.subplots(2, 1, figsize=(9, 7), constrained_layout=True)
+  ax.set(
+      title=f"Neutral burn-in ({len(ne)} complete replicates)",
+      xlabel="Generations",
+      ylabel="Population size",
+      xlim=(generations[0], generations[-1]),
+  )
+  ax.legend(frameon=False, loc="lower right")
   
-  for ax, window, title in [
-      (axes[0], slice(None), "Full burn-in"),
-      (axes[1], slice(-1000, None), "Final 1,000 generations"),
-  ]:
-      x = generations[window]
-      ax.plot(x, ne[0, window], color="0.5", alpha=0.20, linewidth=0.6,
-              label="Individual replicates")
-      ax.plot(x, ne[1:, window].T, color="0.5", alpha=0.20, linewidth=0.6)
-      ax.plot(x, mean_ne[window], color="black", linewidth=2,
-              label=r"Mean $N_e$ from m1 + m6")
-      ax.axhline(1000, color="0.45", linestyle="--", label="Census size")
-      ax.set(title=title, xlabel="Generations", ylabel="Population size",
-             xlim=(x[0], x[-1]))
+  fig.savefig("burnin_20000_all_replicates_Ne_single_panel.png", dpi=300)
   
-  axes[0].legend(frameon=False, loc="lower right")
-  fig.suptitle(f"Neutral burn-in ({len(ne)} complete replicates)")
-  fig.savefig("burnin_all_replicates_Ne.png", dpi=300)
+  print(f"Plotted replicates: {len(ne)}/100")
+  print(f"reference Ne (últimas 1.000 generaciones): {plateau_ne:.2f}")
+  print(f"Media de Ne en la generación {generations[-1]:,}: {mean_ne[-1]:.2f}")
   
-  print(f"Réplicas graficadas: {len(ne)}/100")
-  print(f"Media de Ne en la generación 6000: {mean_ne[-1]:.2f}")
   if incomplete:
       print("Réplicas ausentes o incompletas:", ", ".join(map(str, incomplete)))
   PY
