@@ -426,3 +426,12 @@ Run the simulation 100 times (100 independent replicates).
       print("Réplicas ausentes o incompletas:", ", ".join(map(str, incomplete)))
   PY
 
+
+4) The Plot
+------------------------
+
+
+.. image:: _static/burnin_20000_all_replicates_Ne_single_panel.png
+   :alt: Descripción de la imagen
+   :width: 6000px
+   :align: center
