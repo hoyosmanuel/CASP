@@ -1541,5 +1541,8 @@ Run the simulation 100 times (100 independent replicates).
   
   cd "${BASE}"
   slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burn_TE.slim"
-  
+
+
+Note: The 24-hour time limit (#SBATCH --time=24:00:00) caused 38 of the 100 replicates to time out before saving a complete checkpoint at generation 10,000. Use a 48-hour limit for the next segment. For this pilot, we will continue only the 62 replicates that saved complete checkpoints.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
