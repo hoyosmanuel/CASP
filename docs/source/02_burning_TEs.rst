@@ -1546,3 +1546,42 @@ Run the simulation 100 times (100 independent replicates).
 Note: The 24-hour time limit (#SBATCH --time=24:00:00) caused 38 of the 100 replicates to time out before saving a complete checkpoint at generation 10,000. Use a 48-hour limit for the next segment. For this pilot, we will continue only the 62 replicates that saved complete checkpoints.
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+
+
+
+
+
+3) Run the second part of the simulation starting from the seed
+----------------------------------------------------------------
+
+.. code-block:: bash
+
+  cd /lustre/scratch/mhoyosro/project1/PAPER
+  nano burn_TE_2026-II.sh
+
+.. code-block:: bash
+
+  #!/bin/bash
+  #SBATCH --job-name=burn_TE
+  #SBATCH --output=burn_TE_output/logs/burn_TE_%A_%a.out
+  #SBATCH --error=burn_TE_output/logs/burn_TE_%A_%a.err
+  #SBATCH --partition=nocona
+  #SBATCH --nodes=1
+  #SBATCH --ntasks=1
+  #SBATCH --cpus-per-task=1
+  #SBATCH --array=1-15,22,27-35,40-44,46-47,49-52,57-65,68-72,81-85,87-92,100
+  #SBATCH --time=2-00:00:00
+  #SBATCH --mem=16G
+  
+  set -euo pipefail
+  
+  export PATH="/lustre/work/mhoyosro/software/SLiM-master/build:${PATH}"
+  
+  BASE=/lustre/scratch/mhoyosro/project1/PAPER
+  REP="${SLURM_ARRAY_TASK_ID}"
+  SEED=$((510000 + REP))
+
+cd "${BASE}"
+
+slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burn_TE_10000_20000.slim"
+
