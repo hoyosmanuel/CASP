@@ -1551,37 +1551,127 @@ Note: The 24-hour time limit (#SBATCH --time=24:00:00) caused 38 of the 100 repl
 
 
 
-3) Run the second part of the simulation starting from the seed
-----------------------------------------------------------------
+3) Resume the 62 completed replicates from generation 10,000
+------------------------------------------------------------
+
+The first Slurm array (job 26665618) ran 100 replicates with a
+24-hour time limit. Sixty-two replicates saved complete checkpoints
+at generation 10,000. Of the other 38, 36 stopped before generation
+10,000. Replicates 86 and 99 recorded generation 10,000 and wrote
+a .trees file, but timed out before saving the .state.tsv and .done
+files. We excluded all 38 incomplete replicates from the second
+segment of this pilot.
+
+3.1) Create the SLiM script for the second segment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+From the PAPER directory, copy the original SLiM script and edit the
+two generation settings in the copy.
 
 .. code-block:: bash
 
-  cd /lustre/scratch/mhoyosro/project1/PAPER
-  nano burn_TE_2026-II.sh
+   cd /lustre/scratch/mhoyosro/project1/PAPER
+   cp burn_TE.slim burn_TE_10000_20000.slim
+
+   sed -i \
+     -e 's/defineConstant("START_TICK", 0);/defineConstant("START_TICK", 10000);/' \
+     -e 's/defineConstant("END_TICK", 10000);/defineConstant("END_TICK", 20000);/' \
+     burn_TE_10000_20000.slim
+
+   grep -nE 'defineConstant\("(START_TICK|END_TICK)"' \
+     burn_TE_10000_20000.slim
+
+The two definitions should read:
+
+.. code-block:: slim
+
+   defineConstant("START_TICK", 10000);
+   defineConstant("END_TICK", 20000);
+
+Keep OUT_DIR set to "burn_TE_output". For each replicate, SLiM reads
+the checkpoint with the suffix _t10000 from that directory. The
+first new generation is 10,001. The new TSV and checkpoint use the
+suffix _t20000, so the files from generation 10,000 remain available.
+
+3.2) Create the Slurm submission script
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Save the following as burn_TE_2026-II.sh. The array contains the
+62 replicate IDs with complete checkpoints. Each task has a 48-hour
+time limit and uses a reproducible seed defined as 510000 plus the
+replicate ID.
 
 .. code-block:: bash
 
-  #!/bin/bash
-  #SBATCH --job-name=burn_TE
-  #SBATCH --output=burn_TE_output/logs/burn_TE_%A_%a.out
-  #SBATCH --error=burn_TE_output/logs/burn_TE_%A_%a.err
-  #SBATCH --partition=nocona
-  #SBATCH --nodes=1
-  #SBATCH --ntasks=1
-  #SBATCH --cpus-per-task=1
-  #SBATCH --array=1-15,22,27-35,40-44,46-47,49-52,57-65,68-72,81-85,87-92,100
-  #SBATCH --time=2-00:00:00
-  #SBATCH --mem=16G
-  
-  set -euo pipefail
-  
-  export PATH="/lustre/work/mhoyosro/software/SLiM-master/build:${PATH}"
-  
-  BASE=/lustre/scratch/mhoyosro/project1/PAPER
-  REP="${SLURM_ARRAY_TASK_ID}"
-  SEED=$((510000 + REP))
+   nano burn_TE_2026-II.sh
 
-cd "${BASE}"
+.. code-block:: bash
 
-slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burn_TE_10000_20000.slim"
+   #!/bin/bash
+   #SBATCH --job-name=burn_TE
+   #SBATCH --output=burn_TE_output/logs/burn_TE_%A_%a.out
+   #SBATCH --error=burn_TE_output/logs/burn_TE_%A_%a.err
+   #SBATCH --partition=nocona
+   #SBATCH --nodes=1
+   #SBATCH --ntasks=1
+   #SBATCH --cpus-per-task=1
+   #SBATCH --array=1-15,22,27-35,40-44,46-47,49-52,57-65,68-72,81-85,87-92,100
+   #SBATCH --time=2-00:00:00
+   #SBATCH --mem=16G
 
+   set -euo pipefail
+
+   export PATH="/lustre/work/mhoyosro/software/SLiM-master/build:${PATH}"
+
+   BASE=/lustre/scratch/mhoyosro/project1/PAPER
+   REP="${SLURM_ARRAY_TASK_ID}"
+   SEED=$((510000 + REP))
+
+   cd "${BASE}"
+   slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burn_TE_10000_20000.slim"
+
+3.3) Submit the second segment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Submit from PAPER so the relative log paths resolve correctly.
+Create the log directory before submitting the job.
+
+.. code-block:: bash
+
+   cd /lustre/scratch/mhoyosro/project1/PAPER
+   mkdir -p burn_TE_output/logs
+   sbatch burn_TE_2026-II.sh
+
+The submission returned job ID 26676685. Slurm showed tasks from
+that array running and pending.
+
+3.4) Verify the restart and completion
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Check the output and error logs for replicate 1.
+
+.. code-block:: bash
+
+   grep -m 2 -E 'Resumed replicate|Generation: 10001,' \
+     burn_TE_output/logs/burn_TE_26676685_1.out
+
+   tail -n 20 burn_TE_output/logs/burn_TE_26676685_1.err
+
+The expected restart message is "Resumed replicate 1 at tick 10000",
+followed by the first new generation, "Generation: 10001". At the end
+of the segment, verify that the last row of each replicate's _t20000.tsv
+is generation 20,000 and that its .trees, .state.tsv, and .done files
+exist and are nonempty. At the time of this note, task startup was
+observed in Slurm. Checkpoint loading and completion of the segment
+were still pending verification.
+
+3.5) Troubleshooting notes from this run
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+* Job 26676530 finished in one second with empty logs. The submitted
+  shell script ended after the SEED assignment and omitted the command
+  that runs SLiM.
+* Job 26676604 invoked SLiM, which reported "could not open input file".
+  The shell script pointed to burn_TE_10000_20000.slim before that file
+  had been created. Copying burn_TE.slim and editing START_TICK and
+  END_TICK resolved the missing-file error.
