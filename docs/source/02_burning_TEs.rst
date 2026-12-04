@@ -1519,27 +1519,27 @@ Run the simulation 100 times (100 independent replicates).
 
 .. code-block:: bash
 
-#!/bin/bash
-#SBATCH --job-name=burn_TE
-#SBATCH --output=burn_TE_output/logs/burn_TE_%A_%a.out
-#SBATCH --error=burn_TE_output/logs/burn_TE_%A_%a.err
-#SBATCH --partition=nocona
-#SBATCH --nodes=1
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
-#SBATCH --array=1-100
-#SBATCH --time=24:00:00
-#SBATCH --mem=16G
-
-set -euo pipefail
-
-export PATH="/lustre/work/mhoyosro/software/SLiM-master/build:${PATH}"
-
-BASE=/lustre/scratch/mhoyosro/project1/PAPER
-REP="${SLURM_ARRAY_TASK_ID}"
-SEED=$((410000 + REP))
-
-cd "${BASE}"
-slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burn_TE.slim"
-
+  #!/bin/bash
+  #SBATCH --job-name=burn_TE
+  #SBATCH --output=burn_TE_output/logs/burn_TE_%A_%a.out
+  #SBATCH --error=burn_TE_output/logs/burn_TE_%A_%a.err
+  #SBATCH --partition=nocona
+  #SBATCH --nodes=1
+  #SBATCH --ntasks=1
+  #SBATCH --cpus-per-task=1
+  #SBATCH --array=1-100
+  #SBATCH --time=24:00:00
+  #SBATCH --mem=16G
+  
+  set -euo pipefail
+  
+  export PATH="/lustre/work/mhoyosro/software/SLiM-master/build:${PATH}"
+  
+  BASE=/lustre/scratch/mhoyosro/project1/PAPER
+  REP="${SLURM_ARRAY_TASK_ID}"
+  SEED=$((410000 + REP))
+  
+  cd "${BASE}"
+  slim -s "${SEED}" -d "rep=${REP}" "${BASE}/burn_TE.slim"
+  
 
